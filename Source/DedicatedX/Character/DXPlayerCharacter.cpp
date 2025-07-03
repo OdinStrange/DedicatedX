@@ -8,9 +8,12 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/CameraComponent.h"
 #include "EnhancedInputComponent.h"
+#include "DedicatedX.h"
 
 ADXPlayerCharacter::ADXPlayerCharacter()
 {
+	DX_LOG_NET(LogDXNet, Log, TEXT(""));
+
 	PrimaryActorTick.bCanEverTick = false;
 
 	bUseControllerRotationPitch = false;
@@ -59,6 +62,62 @@ void ADXPlayerCharacter::BeginPlay()
 
 		EILPS->AddMappingContext(InputMappingContext, 0);
 	}
+}
+
+void ADXPlayerCharacter::PossessedBy(AController* NewController)
+{
+	DX_LOG_ROLE(LogDXNet, Log, TEXT("Begin"));
+
+	AActor* OwnerActor = GetOwner();
+	if (IsValid(OwnerActor) == true)
+	{
+		DX_LOG_NET(LogDXNet, Log, TEXT("OwnerActor Name: %s"), *OwnerActor->GetName());
+	}
+	else
+	{
+		DX_LOG_NET(LogDXNet, Log, TEXT("There is no OwnerActor."));
+	}
+
+	Super::PossessedBy(NewController);
+
+	if (IsValid(OwnerActor) == true)
+	{
+		DX_LOG_NET(LogDXNet, Log, TEXT("OwnerActor Name: %s"), *OwnerActor->GetName());
+	}
+	else
+	{
+		DX_LOG_NET(LogDXNet, Log, TEXT("There is no OwnerActor."));
+	}
+
+	DX_LOG_ROLE(LogDXNet, Log, TEXT("End"));
+}
+
+void ADXPlayerCharacter::OnRep_Owner()
+{
+	DX_LOG_NET(LogDXNet, Log, TEXT("Begin"));
+
+	Super::OnRep_Owner();
+
+	AActor* OwnerActor = GetOwner();
+	if (IsValid(OwnerActor) == true)
+	{
+		DX_LOG_NET(LogDXNet, Log, TEXT("OwnerActor Name: %s"), *OwnerActor->GetName());
+	}
+	else
+	{
+		DX_LOG_NET(LogDXNet, Log, TEXT("There is no OwnerActor."));
+	}
+
+	DX_LOG_NET(LogDXNet, Log, TEXT("End"));
+}
+
+void ADXPlayerCharacter::PostNetInit()
+{
+	DX_LOG_NET(LogDXNet, Log, TEXT("Begin"));
+
+	Super::PostNetInit();
+
+	DX_LOG_NET(LogDXNet, Log, TEXT("End"));
 }
 
 void ADXPlayerCharacter::HandleMoveInput(const FInputActionValue& InValue)
