@@ -11,6 +11,7 @@ ADXBox::ADXBox()
 	: ServerRotationYaw(0.0f)
 	, RotationSpeed(30.0f)
 	, AccDeltaSecondSinceReplicated(0.0f)
+	, NetCullDistance(1000.f)
 {
 	PrimaryActorTick.bCanEverTick = true;
 	bReplicates = true;
@@ -27,6 +28,8 @@ ADXBox::ADXBox()
 	// 1초에 1번씩 액터 레플리케이션 시도. 즉, 서버 성능이 아무리 좋아도 1초에 1번씩만 레플리케이션함.
 	NetUpdatePeriod = 1 / GetNetUpdateFrequency();
 	// 주기 = 1 / 주파수
+
+	SetNetCullDistanceSquared(NetCullDistance * NetCullDistance);
 }
 
 void ADXBox::BeginPlay()
@@ -67,6 +70,21 @@ void ADXBox::Tick(float DeltaSeconds)
 		const float EstimatedClientRotationYaw = FMath::Lerp(ServerRotationYaw, NextServerRotationYaw, LerpRatio);
 		SetActorRotation(FRotator(0.f, EstimatedClientRotationYaw, 0.f));
 	}
+
+	DrawDebugSphere(GetWorld(), GetActorLocation(), NetCullDistance / 2.f, 16, FColor::Green, false, -1.f);
+		// NetCullDistanceSquared를 시각화 하기 위한 디버그 드로잉
+}
+
+bool ADXBox::IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const
+{
+	bool bIsNetRelevant = Super::IsNetRelevantFor(RealViewer, ViewTarget, SrcLocation);
+
+	if (false == bIsNetRelevant)
+	{
+		DX_LOG_NET(LogDXNet, Log, TEXT("%s is not relevant for(%s, %s)"), *GetName(), *RealViewer->GetName(), *ViewTarget->GetName());
+	}
+
+	return bIsNetRelevant;
 }
 
 void ADXBox::OnRep_ServerRotationYaw()
@@ -79,3 +97,4 @@ void ADXBox::OnRep_ServerRotationYaw()
 
 	AccDeltaSecondSinceReplicated = 0.f;
 }
+
