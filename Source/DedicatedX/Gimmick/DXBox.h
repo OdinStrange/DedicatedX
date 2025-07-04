@@ -38,4 +38,8 @@ protected:
 
 	float RotationSpeed;
 
+	float NetUpdatePeriod;
+
+	float AccDeltaSecondSinceReplicated;
+
 };

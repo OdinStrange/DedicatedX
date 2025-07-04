@@ -10,6 +10,7 @@
 ADXBox::ADXBox()
 	: ServerRotationYaw(0.0f)
 	, RotationSpeed(30.0f)
+	, AccDeltaSecondSinceReplicated(0.0f)
 {
 	PrimaryActorTick.bCanEverTick = true;
 	bReplicates = true;
@@ -20,6 +21,12 @@ ADXBox::ADXBox()
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	Mesh->SetupAttachment(SceneRoot);
 	Mesh->SetRelativeLocation(FVector(-50.f, -50.f, 50.f));
+
+	const static float BoxActorNetUpdateFrequency = 1.f;
+	SetNetUpdateFrequency(BoxActorNetUpdateFrequency);
+	// 1초에 1번씩 액터 레플리케이션 시도. 즉, 서버 성능이 아무리 좋아도 1초에 1번씩만 레플리케이션함.
+	NetUpdatePeriod = 1 / GetNetUpdateFrequency();
+	// 주기 = 1 / 주파수
 }
 
 void ADXBox::BeginPlay()
@@ -47,7 +54,18 @@ void ADXBox::Tick(float DeltaSeconds)
 	}
 	else
 	{
-		//SetActorRotation(FRotator(0.f, ServerRotationYaw, 0.f));
+		if (NetUpdatePeriod < KINDA_SMALL_NUMBER)
+		{
+			return;
+		}
+
+		AccDeltaSecondSinceReplicated += DeltaSeconds;
+		const float LerpRatio = FMath::Clamp(AccDeltaSecondSinceReplicated / NetUpdatePeriod, 0.f, 1.f);
+
+		const float NextServerRotationYaw = ServerRotationYaw + RotationSpeed * NetUpdatePeriod;
+
+		const float EstimatedClientRotationYaw = FMath::Lerp(ServerRotationYaw, NextServerRotationYaw, LerpRatio);
+		SetActorRotation(FRotator(0.f, EstimatedClientRotationYaw, 0.f));
 	}
 }
 
@@ -58,4 +76,6 @@ void ADXBox::OnRep_ServerRotationYaw()
 	SetActorRotation(FRotator(0.f, ServerRotationYaw, 0.f));
 	// 지금은 큰 차이 없긴함. Tick() 함수에서 매 틱 마다 ServerRotationYaw 값이 수정되기 때문.
 	// 하지만 추후에 매 틱마다 수정하지 않거나, 레플리케이션 주기를 낮춘다면 상당한 효과를 거둘 수 있음.
+
+	AccDeltaSecondSinceReplicated = 0.f;
 }
