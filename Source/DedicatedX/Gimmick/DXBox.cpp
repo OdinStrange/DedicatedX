@@ -5,6 +5,7 @@
 
 #include "DedicatedX.h"
 #include "Net/UnrealNetwork.h"
+#include "Components/PointLightComponent.h"
 
 
 ADXBox::ADXBox()
@@ -30,6 +31,11 @@ ADXBox::ADXBox()
 	// 주기 = 1 / 주파수
 
 	SetNetCullDistanceSquared(NetCullDistance * NetCullDistance);
+
+	PointLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("PointLight"));
+	PointLight->SetupAttachment(SceneRoot);
+
+	//SetNetDormancy(DORM_Initial);
 }
 
 void ADXBox::BeginPlay()
@@ -37,6 +43,30 @@ void ADXBox::BeginPlay()
 	Super::BeginPlay();
 
 	DX_LOG_ROLE(LogDXNet, Log, TEXT(""));
+
+	if (HasAuthority() == true)
+	{
+		FTimerHandle TimerHandle01;
+		GetWorld()->GetTimerManager().SetTimer(TimerHandle01, FTimerDelegate::CreateLambda(
+			[&]() -> void
+			{
+				float RandomR = FMath::RandRange(0.f, 1.f);
+				float RandomG = FMath::RandRange(0.f, 1.f);
+				float RandomB = FMath::RandRange(0.f, 1.f);
+				ServerLightColor = FLinearColor(RandomR, RandomG, RandomB, 1.f);
+				OnRep_ServerLightColor();
+				// 서버에서도 로직이 수행될 수 있게끔 OnRep_() 함수를 명시적으로 호출.
+			}), 1.f, true
+		);
+
+		/*FTimerHandle TimerHandle02;
+		GetWorld()->GetTimerManager().SetTimer(TimerHandle02, FTimerDelegate::CreateLambda(
+			[&]()->void
+			{
+				FlushNetDormancy();
+			}), 5.f, false
+		);*/
+	}
 }
 
 void ADXBox::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
@@ -44,6 +74,7 @@ void ADXBox::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLife
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(ThisClass, ServerRotationYaw);
+	DOREPLIFETIME_CONDITION(ThisClass, ServerLightColor, COND_InitialOnly);
 }
 
 void ADXBox::Tick(float DeltaSeconds)
@@ -96,5 +127,15 @@ void ADXBox::OnRep_ServerRotationYaw()
 	// 하지만 추후에 매 틱마다 수정하지 않거나, 레플리케이션 주기를 낮춘다면 상당한 효과를 거둘 수 있음.
 
 	AccDeltaSecondSinceReplicated = 0.f;
+}
+
+void ADXBox::OnRep_ServerLightColor()
+{
+	if (HasAuthority() == false)
+	{
+		DX_LOG_NET(LogDXNet, Log, TEXT("OnRep_ServerLightColor(): %s"), *ServerLightColor.ToString());
+	}
+
+	PointLight->SetLightColor(ServerLightColor);
 }
 
