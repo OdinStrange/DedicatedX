@@ -11,10 +11,11 @@
 #include "DedicatedX.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Gimmick/DXLandMine.h"
+#include "Net/UnrealNetwork.h"
 
 ADXPlayerCharacter::ADXPlayerCharacter()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationYaw = false;
@@ -66,6 +67,32 @@ void ADXPlayerCharacter::BeginPlay()
 	}
 }
 
+void ADXPlayerCharacter::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(ThisClass, CurrentAimPitch);
+}
+
+void ADXPlayerCharacter::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (IsValid(GetController()) == true)
+	{
+		PreviousAimPitch = CurrentAimPitch;
+
+		FRotator ControlRotation = GetController()->GetControlRotation();
+		float NormalizedPitch = FRotator::NormalizeAxis(ControlRotation.Pitch);
+		CurrentAimPitch = FMath::Clamp(NormalizedPitch, -90.0f, 90.0f);
+	}
+
+	if (IsLocallyControlled() == true && PreviousAimPitch != CurrentAimPitch)
+	{
+		ServerRPCUpdateAimValue(CurrentAimPitch);
+	}
+}
+
 void ADXPlayerCharacter::HandleMoveInput(const FInputActionValue& InValue)
 {
 	if (IsValid(Controller) == false)
@@ -106,6 +133,11 @@ void ADXPlayerCharacter::HandleLandMineInput(const FInputActionValue& InValue)
 	{
 		ServerRPCSpawnLandMine();
 	}
+}
+
+void ADXPlayerCharacter::ServerRPCUpdateAimValue_Implementation(const float& InAimPitchValue)
+{
+	CurrentAimPitch = InAimPitchValue;
 }
 
 void ADXPlayerCharacter::ServerRPCSpawnLandMine_Implementation()

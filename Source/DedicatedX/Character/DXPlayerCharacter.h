@@ -25,6 +25,10 @@ public:
 
 	virtual void BeginPlay() override;
 
+	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
+
+	virtual void Tick(float DeltaTime) override;
+
 #pragma endregion
 
 #pragma region DXPlayerCharacter Components
@@ -33,6 +37,8 @@ public:
 	FORCEINLINE USpringArmComponent* GetSpringArm() const { return SpringArm; }
 
 	FORCEINLINE UCameraComponent* GetCamera() const { return Camera; }
+
+	float GetCurrentAimPitch() const { return CurrentAimPitch; }
 
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "DXPlayerCharacter|Components")
@@ -52,6 +58,9 @@ private:
 
 	void HandleLandMineInput(const FInputActionValue& InValue);
 
+	UFUNCTION(Server, Unreliable) // 한 두번 정도는 씹혀도 되기 때문.
+	void ServerRPCUpdateAimValue(const float& InAimPitchValue);
+
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "DXPlayerCharacter|Input")
 	TObjectPtr<UInputMappingContext> InputMappingContext;
@@ -67,6 +76,11 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "DXPlayerCharacter|Input")
 	TObjectPtr<UInputAction> LandMineAction;
+
+	UPROPERTY(Replicated)
+	float CurrentAimPitch = 0.f;
+
+	float PreviousAimPitch = 0.f;
 
 #pragma endregion
 
